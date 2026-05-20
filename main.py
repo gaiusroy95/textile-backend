@@ -10,7 +10,7 @@ import os
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -74,13 +74,20 @@ async def health():
 
 
 @app.get("/files/{session_id}/{filename}")
-async def serve_file(session_id: str, filename: str):
+async def serve_file(session_id: str, filename: str, request: Request):
     path = settings.storage_path / session_id / filename
     if not path.exists() or not path.is_file():
         from fastapi import HTTPException
 
         raise HTTPException(404, "File not found")
-    return FileResponse(path, media_type="image/png")
+    # Explicit CORS for canvas / Fabric.js (cross-origin image → export)
+    origin = request.headers.get("origin")
+    headers = {}
+    if origin and origin.rstrip("/") in settings.cors_origin_list:
+        headers["Access-Control-Allow-Origin"] = origin.rstrip("/")
+        headers["Access-Control-Allow-Credentials"] = "true"
+
+    return FileResponse(path, media_type="image/png", headers=headers)
 
 
 if __name__ == "__main__":
