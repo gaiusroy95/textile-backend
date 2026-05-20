@@ -32,9 +32,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Pre-load rembg ONNX model so the first user upload is not stuck downloading."""
-    from app.services.bg_removal import warmup_rembg
-
+    """Optional rembg warmup (only when USE_REMBG=true and rembg is installed)."""
     logger.info(
         "Startup: use_rembg=%s rembg_model=%s max_image_dimension=%s",
         settings.use_rembg,
@@ -42,6 +40,8 @@ async def lifespan(app: FastAPI):
         settings.max_image_dimension,
     )
     if settings.use_rembg:
+        from app.services.bg_removal import warmup_rembg
+
         await asyncio.to_thread(warmup_rembg)
     logger.info("Warmup complete")
     yield

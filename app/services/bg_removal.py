@@ -1,11 +1,10 @@
-"""Background removal using rembg with a reused ONNX session."""
+"""Background removal using rembg (optional — not installed on Render)."""
 
 import logging
 import time
 from io import BytesIO
 
 from PIL import Image
-from rembg import new_session, remove
 
 from app.config import get_settings
 from app.utils.image_io import prepare_image_bytes
@@ -15,10 +14,22 @@ logger = logging.getLogger(__name__)
 _session = None
 
 
+def _import_rembg():
+    try:
+        from rembg import new_session, remove
+
+        return new_session, remove
+    except ImportError as exc:
+        raise RuntimeError(
+            "rembg is not installed. Set USE_REMBG=false or pip install -r requirements.rembg.txt"
+        ) from exc
+
+
 def get_rembg_session():
     """Load rembg model once per process (avoids re-download / re-init per request)."""
     global _session
     if _session is None:
+        new_session, _ = _import_rembg()
         settings = get_settings()
         logger.info("Loading rembg session model=%s", settings.rembg_model)
         t0 = time.perf_counter()
@@ -38,6 +49,10 @@ def warmup_rembg() -> None:
 def remove_background(image_bytes: bytes) -> bytes:
     """Remove background and return transparent PNG bytes."""
     settings = get_settings()
+    if not settings.use_rembg:
+        raise RuntimeError("remove_background called but USE_REMBG=false")
+
+    _, remove = _import_rembg()
     prepared = prepare_image_bytes(image_bytes, settings.max_image_dimension)
 
     t0 = time.perf_counter()
