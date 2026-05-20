@@ -1,6 +1,9 @@
 """POST /generate-seamless — create repeatable textile tile."""
 
+import asyncio
 import base64
+import logging
+import time
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
@@ -8,6 +11,7 @@ from app.services.seamless_tile import create_seamless_tile
 from app.utils.storage import new_session_id, public_url, save_bytes
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post("/generate-seamless")
@@ -18,23 +22,31 @@ async def generate_seamless_endpoint(
 ):
     data = await _resolve_image(file, session_id, image_base64)
 
+    from app.config import get_settings
+
     try:
-        tile_bytes, preview_bytes, meta = create_seamless_tile(data)
+        t0 = time.perf_counter()
+        tile_bytes, preview_bytes, meta = await asyncio.to_thread(create_seamless_tile, data)
+        logger.info("generate-seamless completed in %.1fs", time.perf_counter() - t0)
     except Exception as exc:
+        logger.exception("Seamless generation failed")
         raise HTTPException(500, f"Seamless generation failed: {exc}") from exc
 
     sid = session_id or new_session_id()
     save_bytes(tile_bytes, sid, "seamless_tile.png")
     save_bytes(preview_bytes, sid, "seamless_preview.png")
 
-    return {
+    settings = get_settings()
+    payload: dict = {
         "session_id": sid,
         "tile_url": public_url(sid, "seamless_tile.png"),
         "preview_url": public_url(sid, "seamless_preview.png"),
-        "tile_base64": base64.b64encode(tile_bytes).decode(),
-        "preview_base64": base64.b64encode(preview_bytes).decode(),
         "metadata": meta,
     }
+    if settings.include_base64:
+        payload["tile_base64"] = base64.b64encode(tile_bytes).decode()
+        payload["preview_base64"] = base64.b64encode(preview_bytes).decode()
+    return payload
 
 
 async def _resolve_image(

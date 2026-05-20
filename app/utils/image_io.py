@@ -4,7 +4,7 @@ from io import BytesIO
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 def bytes_to_pil(data: bytes) -> Image.Image:
@@ -37,3 +37,28 @@ def cv2_to_png_bytes(bgr: np.ndarray) -> bytes:
     if not ok:
         raise ValueError("Failed to encode image to PNG")
     return buf.tobytes()
+
+
+def prepare_image_bytes(data: bytes, max_dimension: int) -> bytes:
+    """
+    Resize large uploads before ML/CV work.
+    Critical on low-CPU hosts (e.g. Render free tier).
+    """
+    if max_dimension <= 0:
+        return data
+
+    img = ImageOps.exif_transpose(Image.open(BytesIO(data)))
+    img = img.convert("RGBA")
+    w, h = img.size
+    longest = max(w, h)
+    if longest <= max_dimension:
+        buf = BytesIO()
+        img.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+
+    scale = max_dimension / longest
+    new_size = (max(1, int(w * scale)), max(1, int(h * scale)))
+    img = img.resize(new_size, Image.Resampling.LANCZOS)
+    buf = BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()

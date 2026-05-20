@@ -33,18 +33,21 @@ async def generate_variations_endpoint(
     except Exception as exc:
         raise HTTPException(500, f"Variation generation failed: {exc}") from exc
 
+    from app.config import get_settings
+
+    settings = get_settings()
     sid = session_id or new_session_id()
     variations = []
     for i, img_bytes in enumerate(images):
         fname = f"variation_{i + 1}.png"
         save_bytes(img_bytes, sid, fname)
-        variations.append(
-            {
-                "index": i + 1,
-                "url": public_url(sid, fname),
-                "image_base64": base64.b64encode(img_bytes).decode(),
-            }
-        )
+        item: dict = {
+            "index": i + 1,
+            "url": public_url(sid, fname),
+        }
+        if settings.include_base64:
+            item["image_base64"] = base64.b64encode(img_bytes).decode()
+        variations.append(item)
 
     return {
         "session_id": sid,

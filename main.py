@@ -4,8 +4,10 @@ Textile AI Design Generation Platform — FastAPI Backend
 Run: uvicorn main:app --reload --host 0.0.0.0 --port 8000
 """
 
+import asyncio
 import logging
-from pathlib import Path
+import os
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -24,10 +26,30 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 logger.info("CORS allow_origins: %s", settings.cors_origin_list)
 
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Pre-load rembg ONNX model so the first user upload is not stuck downloading."""
+    from app.services.bg_removal import warmup_rembg
+
+    logger.info(
+        "Startup: rembg_model=%s max_image_dimension=%s",
+        settings.rembg_model,
+        settings.max_image_dimension,
+    )
+    await asyncio.to_thread(warmup_rembg)
+    logger.info("Warmup complete")
+    yield
+
+
 app = FastAPI(
     title="Textile AI Design API",
     description="MVP API for fabric extraction, seamless tiles, and AI variations",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

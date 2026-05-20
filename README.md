@@ -30,6 +30,9 @@ API docs: http://localhost:8000/docs
 | `STABILITY_API_KEY` | Stability AI (optional) |
 | `STORAGE_DIR` | Upload storage path (default `./storage`) |
 | `PORT` | Server port (default `8000`; set by Render/Fly) |
+| `MAX_IMAGE_DIMENSION` | Resize uploads before rembg (default `1280`) |
+| `REMBG_MODEL` | `u2netp` (fast, cloud) or `u2net` (higher quality) |
+| `INCLUDE_BASE64` | `false` on Render — use image URLs in JSON (faster) |
 
 ## API endpoints
 

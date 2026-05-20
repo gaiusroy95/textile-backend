@@ -21,3 +21,9 @@ services:
         sync: false
       - key: STABILITY_API_KEY
         sync: false
+      - key: MAX_IMAGE_DIMENSION
+        value: "1280"
+      - key: REMBG_MODEL
+        value: u2netp
+      - key: INCLUDE_BASE64
+        value: "false"

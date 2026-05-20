@@ -19,6 +19,12 @@ class Settings(BaseSettings):
 
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
+    # Downscale before rembg/OpenCV (speeds up free-tier CPUs dramatically)
+    max_image_dimension: int = 1280
+    # u2netp = faster/smaller than u2net; use u2net for higher quality locally
+    rembg_model: str = "u2netp"
+    # Omit huge base64 fields in JSON when false (frontend can use image_url)
+    include_base64: bool = True
 
     hf_api_token: str = ""
     hf_model: str = "stabilityai/stable-diffusion-xl-base-1.0"

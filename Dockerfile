@@ -16,6 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Pre-download rembg weights into the image (avoids 170MB+ download on first user request)
+ENV REMBG_MODEL=u2netp
+ENV OMP_NUM_THREADS=1
+ENV ONNXRUNTIME_NUM_THREADS=1
+RUN python -c "from rembg import new_session; new_session('u2netp')"
+
 COPY . .
 
 RUN mkdir -p storage
@@ -23,6 +29,9 @@ RUN mkdir -p storage
 ENV HOST=0.0.0.0
 ENV PORT=8000
 ENV STORAGE_DIR=./storage
+ENV MAX_IMAGE_DIMENSION=1280
+ENV REMBG_MODEL=u2netp
+ENV INCLUDE_BASE64=false
 
 EXPOSE 8000
 
