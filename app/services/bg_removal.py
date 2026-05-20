@@ -28,7 +28,10 @@ def get_rembg_session():
 
 
 def warmup_rembg() -> None:
-    """Pre-load model at startup / Docker build."""
+    """Pre-load model at startup (skip when USE_REMBG=false)."""
+    if not get_settings().use_rembg:
+        logger.info("Skipping rembg warmup (USE_REMBG=false)")
+        return
     get_rembg_session()
 
 

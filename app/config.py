@@ -19,9 +19,11 @@ class Settings(BaseSettings):
 
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
-    # Downscale before rembg/OpenCV (speeds up free-tier CPUs dramatically)
+    # Downscale before CV (640–768 for Render <512MB; 1280+ locally)
     max_image_dimension: int = 1280
-    # u2netp = faster/smaller than u2net; use u2net for higher quality locally
+    # false on Render — uses OpenCV segmentation only (~300MB less RAM than rembg)
+    use_rembg: bool = True
+    # silueta | u2netp | u2net — only when use_rembg=true
     rembg_model: str = "u2netp"
     # Omit huge base64 fields in JSON when false (frontend can use image_url)
     include_base64: bool = True

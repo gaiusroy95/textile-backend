@@ -36,11 +36,13 @@ async def lifespan(app: FastAPI):
     from app.services.bg_removal import warmup_rembg
 
     logger.info(
-        "Startup: rembg_model=%s max_image_dimension=%s",
+        "Startup: use_rembg=%s rembg_model=%s max_image_dimension=%s",
+        settings.use_rembg,
         settings.rembg_model,
         settings.max_image_dimension,
     )
-    await asyncio.to_thread(warmup_rembg)
+    if settings.use_rembg:
+        await asyncio.to_thread(warmup_rembg)
     logger.info("Warmup complete")
     yield
 
