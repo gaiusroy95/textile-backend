@@ -1,0 +1,49 @@
+"""Application configuration via environment variables."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    host: str = "0.0.0.0"
+    port: int = 8000
+    cors_origins: str = "http://localhost:3000"
+
+    storage_dir: str = "./storage"
+    max_upload_mb: int = 20
+
+    hf_api_token: str = ""
+    hf_model: str = "stabilityai/stable-diffusion-xl-base-1.0"
+
+    stability_api_key: str = ""
+    stability_api_host: str = "https://api.stability.ai"
+
+    enable_sam: bool = False
+    sam_checkpoint_path: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def storage_path(self) -> Path:
+        path = Path(self.storage_dir).resolve()
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

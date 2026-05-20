@@ -1,0 +1,64 @@
+"""
+Textile AI Design Generation Platform — FastAPI Backend
+
+Run: uvicorn main:app --reload --host 0.0.0.0 --port 8000
+"""
+
+import logging
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.config import get_settings
+from app.routes import export_route, extract, seamless, variations
+
+load_dotenv()
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+settings = get_settings()
+
+app = FastAPI(
+    title="Textile AI Design API",
+    description="MVP API for fabric extraction, seamless tiles, and AI variations",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(extract.router, tags=["extract"])
+app.include_router(seamless.router, tags=["seamless"])
+app.include_router(variations.router, tags=["variations"])
+app.include_router(export_route.router, tags=["export"])
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "textile-ai-backend"}
+
+
+@app.get("/files/{session_id}/{filename}")
+async def serve_file(session_id: str, filename: str):
+    path = settings.storage_path / session_id / filename
+    if not path.exists() or not path.is_file():
+        from fastapi import HTTPException
+
+        raise HTTPException(404, "File not found")
+    return FileResponse(path, media_type="image/png")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("main:app", host=settings.host, port=settings.port, reload=True)

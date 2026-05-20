@@ -1,0 +1,112 @@
+"""
+Fabric region extraction from garment images.
+
+Pipeline: background removal → alpha mask segmentation → perspective normalize.
+Optional SAM segmentation when ENABLE_SAM=true and checkpoint is available.
+"""
+
+import logging
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from app.config import get_settings
+from app.utils.image_io import bytes_to_pil, pil_to_bytes, pil_to_cv2
+from app.utils.perspective import normalize_fabric_region
+
+logger = logging.getLogger(__name__)
+
+_sam_predictor = None
+
+
+def _try_load_sam():
+    """Lazy-load Segment Anything Model if enabled."""
+    global _sam_predictor
+    settings = get_settings()
+    if not settings.enable_sam or not settings.sam_checkpoint_path:
+        return None
+    if _sam_predictor is not None:
+        return _sam_predictor
+    try:
+        from segment_anything import SamAutomaticMaskGenerator, sam_model_registry
+
+        sam = sam_model_registry["vit_b"](checkpoint=settings.sam_checkpoint_path)
+        _sam_predictor = SamAutomaticMaskGenerator(sam)
+        logger.info("SAM model loaded for fabric segmentation")
+        return _sam_predictor
+    except Exception as exc:
+        logger.warning("SAM unavailable, using fallback segmentation: %s", exc)
+        return None
+
+
+def _segment_with_sam(bgr: np.ndarray) -> np.ndarray | None:
+    """Use SAM to pick the largest texture-like mask."""
+    generator = _try_load_sam()
+    if generator is None:
+        return None
+
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    masks = generator.generate(rgb)
+    if not masks:
+        return None
+
+    # Prefer large masks with moderate stability (fabric regions)
+    masks.sort(key=lambda m: m["area"], reverse=True)
+    best = masks[0]["segmentation"].astype(np.uint8) * 255
+    return best
+
+
+def _segment_fallback(rgba: Image.Image) -> np.ndarray:
+    """Color/alpha based fabric mask when SAM is not available."""
+    arr = np.array(rgba)
+    alpha = arr[:, :, 3]
+
+    # Primary: use alpha from rembg
+    mask = (alpha > 30).astype(np.uint8) * 255
+
+    if mask.sum() < 1000:
+        # Fallback: saturation-based textile detection on RGB
+        bgr = cv2.cvtColor(arr[:, :, :3], cv2.COLOR_RGB2BGR)
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        sat = hsv[:, :, 1]
+        _, mask = cv2.threshold(sat, 40, 255, cv2.THRESH_BINARY)
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
+    return mask
+
+
+def extract_fabric(image_bytes: bytes) -> tuple[bytes, dict]:
+    """
+    Extract fabric pattern from uploaded garment image.
+
+    Returns transparent PNG bytes and metadata dict.
+    """
+    from app.services.bg_removal import remove_background
+
+    no_bg_bytes = remove_background(image_bytes)
+    rgba = bytes_to_pil(no_bg_bytes)
+    bgr = pil_to_cv2(rgba)
+
+    sam_mask = _segment_with_sam(bgr)
+    mask = sam_mask if sam_mask is not None else _segment_fallback(rgba)
+
+    normalized = normalize_fabric_region(bgr, alpha_mask=mask)
+
+    # Apply mask to normalized region for clean edges
+    nh, nw = normalized.shape[:2]
+    mask_resized = cv2.resize(mask, (nw, nh), interpolation=cv2.INTER_NEAREST)
+    rgba_out = cv2.cvtColor(normalized, cv2.COLOR_BGR2BGRA)
+    rgba_out[:, :, 3] = mask_resized
+
+    result_pil = Image.fromarray(cv2.cvtColor(rgba_out, cv2.COLOR_BGRA2RGBA))
+    result_bytes = pil_to_bytes(result_pil, "PNG")
+
+    meta = {
+        "width": nw,
+        "height": nh,
+        "segmentation": "sam" if sam_mask is not None else "alpha_fallback",
+    }
+    return result_bytes, meta

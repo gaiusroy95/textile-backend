@@ -1,0 +1,52 @@
+"""POST /extract-fabric — upload garment, extract textile pattern."""
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from app.services.fabric_extractor import extract_fabric
+from app.utils.storage import new_session_id, public_url, save_bytes
+
+router = APIRouter()
+
+
+@router.post("/extract-fabric")
+async def extract_fabric_endpoint(file: UploadFile = File(...)):
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(400, "File must be an image")
+
+    data = await file.read()
+    if len(data) == 0:
+        raise HTTPException(400, "Empty file")
+
+    from app.config import get_settings
+
+    if len(data) > get_settings().max_upload_bytes:
+        raise HTTPException(413, f"File exceeds {get_settings().max_upload_mb}MB limit")
+
+    try:
+        result_bytes, meta = extract_fabric(data)
+    except Exception as exc:
+        raise HTTPException(500, f"Fabric extraction failed: {exc}") from exc
+
+    session_id = new_session_id()
+    filename = "extracted.png"
+    save_bytes(result_bytes, session_id, filename)
+    save_bytes(data, session_id, "original" + _ext(file.filename))
+
+    return {
+        "session_id": session_id,
+        "image_url": public_url(session_id, filename),
+        "image_base64": _b64(result_bytes),
+        "metadata": meta,
+    }
+
+
+def _ext(name: str | None) -> str:
+    if name and "." in name:
+        return "." + name.rsplit(".", 1)[-1].lower()
+    return ".jpg"
+
+
+def _b64(data: bytes) -> str:
+    import base64
+
+    return base64.b64encode(data).decode()
