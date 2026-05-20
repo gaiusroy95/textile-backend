@@ -22,6 +22,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 settings = get_settings()
+logger.info("CORS allow_origins: %s", settings.cors_origin_list)
 
 app = FastAPI(
     title="Textile AI Design API",

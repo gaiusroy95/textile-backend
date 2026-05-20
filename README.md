@@ -25,7 +25,7 @@ API docs: http://localhost:8000/docs
 
 | Variable | Description |
 |----------|-------------|
-| `CORS_ORIGINS` | Frontend URL(s), comma-separated (e.g. `https://your-app.vercel.app`) |
+| `CORS_ORIGINS` | Frontend URL(s), comma-separated — **no trailing slash** (e.g. `https://your-app.vercel.app`) |
 | `HF_API_TOKEN` | HuggingFace inference (optional) |
 | `STABILITY_API_KEY` | Stability AI (optional) |
 | `STORAGE_DIR` | Upload storage path (default `./storage`) |
