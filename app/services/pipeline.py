@@ -85,12 +85,13 @@ async def run_full_pipeline(
             for i, (layer_bytes, lmeta) in enumerate(layer_pairs):
                 fname = f"layer_{i + 1}.png"
                 save_bytes(layer_bytes, session_id, fname)
-                layer_items.append(
-                    {
-                        "name": lmeta.get("name", f"Layer {i + 1}"),
-                        "url": public_url(session_id, fname),
-                    }
-                )
+                item = {
+                    "name": lmeta.get("name", f"Layer {i + 1}"),
+                    "url": public_url(session_id, fname),
+                }
+                if "rgb" in lmeta:
+                    item["rgb"] = lmeta["rgb"]
+                layer_items.append(item)
 
         progress(100, "Complete")
         result = {

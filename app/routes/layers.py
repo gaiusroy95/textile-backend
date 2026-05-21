@@ -44,6 +44,8 @@ async def auto_separate_endpoint(
             "name": lmeta.get("name", f"Layer {i + 1}"),
             "url": public_url(sid, fname),
         }
+        if "rgb" in lmeta:
+            item["rgb"] = lmeta["rgb"]
         if get_settings().include_base64:
             item["image_base64"] = base64.b64encode(layer_bytes).decode()
         layers.append(item)

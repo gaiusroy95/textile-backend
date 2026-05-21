@@ -58,9 +58,10 @@ def auto_separate_layers(
             continue
 
         color = centers[i].astype(int)
-        name = f"Color layer {len(layers) + 1} (RGB {color[2]},{color[1]},{color[0]})"
+        name = f"Color layer {len(layers) + 1}"
         layer_bytes, meta = _mask_to_rgba_layer(bgr, mask, name)
         meta["cluster"] = int(i)
+        meta["rgb"] = [int(color[2]), int(color[1]), int(color[0])]
         layers.append((layer_bytes, meta))
 
     # Sort largest regions first
