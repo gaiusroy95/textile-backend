@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
-from app.routes import export_route, extract, seamless, variations
+from app.routes import export_route, extract, jobs, layers, process, seamless, variations
 
 load_dotenv()
 
@@ -49,8 +49,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Textile AI Design API",
-    description="MVP API for fabric extraction, seamless tiles, and AI variations",
-    version="0.1.0",
+    description="Textile fabric generation, layer separation, and multi-format export",
+    version="1.0.0",
     lifespan=lifespan,
 )
 
@@ -66,11 +66,27 @@ app.include_router(extract.router, tags=["extract"])
 app.include_router(seamless.router, tags=["seamless"])
 app.include_router(variations.router, tags=["variations"])
 app.include_router(export_route.router, tags=["export"])
+app.include_router(jobs.router)
+app.include_router(layers.router)
+app.include_router(process.router)
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "textile-ai-backend"}
+    return {
+        "status": "ok",
+        "service": "textile-ai-backend",
+        "version": "1.0.0",
+        "features": [
+            "extract",
+            "seamless",
+            "variations",
+            "auto_layer_separation",
+            "watermark_removal",
+            "jobs",
+            "export_png_tiff_psd",
+        ],
+    }
 
 
 @app.get("/files/{session_id}/{filename}")

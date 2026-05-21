@@ -1,4 +1,4 @@
-# Full local install (includes rembg). For Render <512MB use requirements.render.txt instead.
+# Full local / production install (GPU or 1GB+ RAM recommended)
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 python-multipart==0.0.20
@@ -10,3 +10,5 @@ rembg==2.0.59
 httpx==0.28.1
 aiofiles==24.1.0
 pydantic-settings==2.6.1
+pytoshop==1.2.1
+pymongo==4.10.1

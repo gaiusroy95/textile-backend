@@ -1,6 +1,6 @@
 # TextileAI — Backend API
 
-FastAPI service for fabric extraction, seamless tiles, AI variations, and PNG export.
+FastAPI service for fabric extraction, seamless tiles, AI variations, layer separation, async jobs, and multi-format export (PNG / TIFF CMYK / PSD).
 
 ## Stack
 
@@ -59,11 +59,15 @@ Do **not** install `rembg` on Render unless you upgrade to **1GB+ RAM**.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/extract-fabric` | Upload image → extracted fabric PNG |
+| POST | `/jobs/pipeline` | Full async pipeline (extract → seamless → variations → optional layers) |
+| GET | `/jobs/{job_id}` | Poll job status and result |
+| POST | `/extract-fabric` | Upload image → extracted fabric PNG (`input_type` form field) |
 | POST | `/generate-seamless` | Seamless tile + 2×2 preview |
 | POST | `/generate-variations` | Textile variations |
-| POST | `/export` | Canvas PNG download |
-| GET | `/health` | Health check |
+| POST | `/layers/auto-separate` | K-means color layers or multi-swatch detection |
+| POST | `/process/remove-watermark` | Corner watermark reduction |
+| POST | `/export` | `format=png\|tiff\|psd`, `dpi`, optional `layer_names` JSON for PSD |
+| GET | `/health` | Health check + feature list |
 | GET | `/files/{session}/{name}` | Serve stored images |
 
 ## Docker

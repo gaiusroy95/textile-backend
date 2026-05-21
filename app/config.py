@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     enable_sam: bool = False
     sam_checkpoint_path: str = ""
 
+    mongodb_uri: str = ""
+    mongodb_db: str = "textile_ai"
+
     @property
     def cors_origin_list(self) -> list[str]:
         """Normalize origins for CORSMiddleware (exact match, no trailing slash)."""
