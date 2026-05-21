@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.config import get_settings
 from app.services.fabric_extractor import extract_fabric
@@ -15,7 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/extract-fabric")
-async def extract_fabric_endpoint(file: UploadFile = File(...)):
+async def extract_fabric_endpoint(
+    file: UploadFile = File(...),
+    input_type: str = Form("garment"),
+):
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(400, "File must be an image")
 
@@ -30,7 +33,7 @@ async def extract_fabric_endpoint(file: UploadFile = File(...)):
 
     try:
         t0 = time.perf_counter()
-        result_bytes, meta = await asyncio.to_thread(extract_fabric, data)
+        result_bytes, meta = await asyncio.to_thread(extract_fabric, data, input_type)
         logger.info("extract-fabric completed in %.1fs", time.perf_counter() - t0)
     except Exception as exc:
         logger.exception("Fabric extraction failed")

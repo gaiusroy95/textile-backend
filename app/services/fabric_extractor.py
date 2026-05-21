@@ -96,14 +96,26 @@ def _segment_fallback(rgba: Image.Image) -> np.ndarray:
     return mask
 
 
-def extract_fabric(image_bytes: bytes) -> tuple[bytes, dict]:
+def extract_fabric(image_bytes: bytes, input_type: str = "garment") -> tuple[bytes, dict]:
     """
     Extract fabric pattern from uploaded garment image.
 
     Returns transparent PNG bytes and metadata dict.
     """
+    from app.services.input_preprocess import (
+        max_dimension_for_input,
+        normalize_input_type,
+        pil_rgba_to_bytes,
+        preprocess_for_input,
+    )
+
     settings = get_settings()
-    prepared = prepare_image_bytes(image_bytes, settings.max_image_dimension)
+    kind = normalize_input_type(input_type)
+    max_dim = max_dimension_for_input(kind, settings.max_image_dimension)
+
+    prepared = prepare_image_bytes(image_bytes, max_dim)
+    rgba_pre = preprocess_for_input(bytes_to_pil(prepared), kind)
+    prepared = pil_rgba_to_bytes(rgba_pre)
 
     if settings.use_rembg:
         from app.services.bg_removal import remove_background
@@ -143,5 +155,6 @@ def extract_fabric(image_bytes: bytes) -> tuple[bytes, dict]:
         "height": nh,
         "segmentation": seg_method,
         "use_rembg": settings.use_rembg,
+        "input_type": kind,
     }
     return result_bytes, meta

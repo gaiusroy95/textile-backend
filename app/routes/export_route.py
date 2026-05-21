@@ -5,6 +5,7 @@ import base64
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from app.utils.png_dpi import set_png_dpi
 from app.utils.storage import new_session_id, public_url, save_bytes
 
 router = APIRouter()
@@ -16,8 +17,11 @@ async def export_endpoint(
     image_base64: str | None = Form(None),
     session_id: str | None = Form(None),
     download: bool = Form(True),
+    dpi: int = Form(300),
 ):
     data = await _resolve_image(file, image_base64)
+    if dpi > 0:
+        data = set_png_dpi(data, min(dpi, 600))
 
     sid = session_id or new_session_id()
     filename = "export_final.png"
